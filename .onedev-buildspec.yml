@@ -38,8 +38,8 @@ jobs:
         rm -rf release artifacts
         mkdir -p artifacts
 
-        # 1. Build Linux packages (AppImage, tar.gz, deb)
-        npx electron-builder --linux --x64 --arm64 --publish never
+        # 1. Build Linux packages (AppImage, tar.gz, zip)
+        npx electron-builder --linux AppImage tar.gz zip --x64 --arm64 --publish never
 
         # 2. Build Windows packages (zip, NSIS installer, portable exe)
         # Falls back to zip archive if NSIS/Wine is not installed on the runner

@@ -31,7 +31,7 @@ linux:
       arch:
         - x64
         - arm64
-    - target: deb
+    - target: zip
       arch:
         - x64
         - arm64
