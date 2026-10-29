@@ -1,0 +1,81 @@
+version: 57
+jobs:
+- name: Build MCLegacy (Windows, Linux & macOS)
+  executeInSandbox: false
+  jobExecutor: Builder
+  steps:
+  - type: CheckoutStep
+    name: checkout code
+    cloneCredential:
+      type: DefaultCredential
+    withLfs: false
+    withSubmodules: false
+    condition: SUCCESSFUL
+    optional: false
+  - type: CommandStep
+    name: Install Dependencies & Run Tests
+    runInContainer: false
+    interpreter:
+      type: PosixInterpreter
+      shell: sh
+      commands: |
+        set -e
+        npm install
+        npm test
+        npm run build
+    runAs: 0:0
+    useTTY: true
+    condition: SUCCESSFUL
+    optional: false
+  - type: CommandStep
+    name: Package Windows, Linux & macOS Releases
+    runInContainer: false
+    interpreter:
+      type: PosixInterpreter
+      shell: sh
+      commands: |
+        set -e
+        rm -rf release artifacts
+        mkdir -p artifacts
+
+        # 1. Build Linux packages (AppImage, tar.gz, deb)
+        npx electron-builder --linux --x64 --arm64 --publish never
+
+        # 2. Build Windows packages (zip, NSIS installer, portable exe)
+        # Falls back to zip archive if NSIS/Wine is not installed on the runner
+        npx electron-builder --win --x64 --publish never || npx electron-builder --win zip --x64 --arm64 --publish never
+
+        # 3. Build macOS app bundles & archives (x64 & arm64)
+        CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac zip --x64 --arm64 --publish never
+
+        # Collect only final installer/archive files (exclude unpacked intermediate dirs)
+        find release -maxdepth 1 -type f \( \
+          -name "*.exe" -o \
+          -name "*.zip" -o \
+          -name "*.dmg" -o \
+          -name "*.AppImage" -o \
+          -name "*.deb" -o \
+          -name "*.tar.gz" \
+        \) -exec cp {} artifacts/ \;
+
+        ls -lh artifacts/
+    runAs: 0:0
+    useTTY: true
+    condition: SUCCESSFUL
+    optional: false
+  - type: PublishArtifactStep
+    name: Upload Artifacts
+    sourcePath: artifacts
+    artifacts: '**'
+    condition: SUCCESSFUL
+    optional: false
+  triggers:
+  - type: BranchUpdateTrigger
+    userMatch: anyone
+  - type: PullRequestUpdateTrigger
+  retryCondition: never
+  maxAttempts: 4
+  retryDelay: 30
+  includeUpstreamWhenRebuild: false
+  includeDownstreamWhenRebuild: false
+  timeout: 14400

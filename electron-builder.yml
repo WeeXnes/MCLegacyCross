@@ -9,10 +9,13 @@ files:
   - package.json
 win:
   target:
-    - target: nsis
+    - target: zip
       arch:
         - x64
         - arm64
+    - target: nsis
+      arch:
+        - x64
     - target: portable
       arch:
         - x64
@@ -23,20 +26,22 @@ linux:
       arch:
         - x64
         - arm64
-    - target: deb
+    - target: tar.gz
       arch:
         - x64
-    - target: tar.gz
+        - arm64
+    - target: deb
       arch:
         - x64
 mac:
   category: public.app-category.games
+  identity: null
   target:
-    - target: dmg
+    - target: zip
       arch:
         - x64
         - arm64
-    - target: zip
+    - target: dmg
       arch:
         - x64
         - arm64
