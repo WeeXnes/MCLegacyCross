@@ -38,24 +38,19 @@ jobs:
         rm -rf release artifacts
         mkdir -p artifacts
 
-        # 1. Build Linux packages (AppImage, tar.gz, zip)
-        npx electron-builder --linux AppImage tar.gz zip --x64 --arm64 --publish never
+        # 1. Build Linux AppImage (x64)
+        npx electron-builder --linux AppImage --x64 --publish never
 
-        # 2. Build Windows packages (zip, NSIS installer, portable exe)
-        # Falls back to zip archive if NSIS/Wine is not installed on the runner
-        npx electron-builder --win --x64 --publish never || npx electron-builder --win zip --x64 --arm64 --publish never
+        # 2. Build Windows portable zip (x64)
+        npx electron-builder --win zip --x64 --publish never
 
-        # 3. Build macOS app bundles & archives (x64 & arm64)
-        CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac zip --x64 --arm64 --publish never
+        # 3. Build macOS app bundle archives (arm64 & x64)
+        CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac zip --arm64 --x64 --publish never
 
         # Collect only final installer/archive files (exclude unpacked intermediate dirs)
         find release -maxdepth 1 -type f \( \
-          -name "*.exe" -o \
           -name "*.zip" -o \
-          -name "*.dmg" -o \
-          -name "*.AppImage" -o \
-          -name "*.deb" -o \
-          -name "*.tar.gz" \
+          -name "*.AppImage" \
         \) -exec cp {} artifacts/ \;
 
         ls -lh artifacts/
@@ -64,9 +59,21 @@ jobs:
     condition: SUCCESSFUL
     optional: false
   - type: PublishArtifactStep
-    name: Upload Artifacts
+    name: Upload Linux Artifacts
     sourcePath: artifacts
-    artifacts: '**'
+    artifacts: '*.AppImage'
+    condition: SUCCESSFUL
+    optional: false
+  - type: PublishArtifactStep
+    name: Upload Windows Artifacts
+    sourcePath: artifacts
+    artifacts: '*-win.zip'
+    condition: SUCCESSFUL
+    optional: false
+  - type: PublishArtifactStep
+    name: Upload macOS Artifacts
+    sourcePath: artifacts
+    artifacts: '*-mac.zip'
     condition: SUCCESSFUL
     optional: false
   triggers:
