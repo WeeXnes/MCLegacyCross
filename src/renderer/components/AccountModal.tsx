@@ -42,11 +42,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     try {
       const code = await onStartMicrosoftLogin();
       setDeviceCode(code);
+      onOpenExternal(code.verification_uri);
       await onPollMicrosoftLogin(code);
       setDeviceCode(null);
       setAuthLoading(false);
     } catch (err: any) {
-      setAuthError(err?.message || 'Authentication failed');
+      const raw = String(err?.message || 'Authentication failed');
+      const cleaned = raw.replace(/^Error invoking remote method '[^']+': Error:\s*/i, '');
+      setAuthError(cleaned);
       setAuthLoading(false);
       setDeviceCode(null);
     }

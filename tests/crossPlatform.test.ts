@@ -19,6 +19,7 @@ import {
 } from '../src/main/platform';
 import { LaunchService } from '../src/main/launchService';
 import { ManifestService } from '../src/main/manifestService';
+import { AuthService } from '../src/main/authService';
 import { extractZipArchive } from '../src/main/zipExtractor';
 import { AuthAccount, Installation, VersionDetails } from '../src/shared/types';
 
@@ -332,5 +333,12 @@ describe('Cross-Platform OS, Paths & Rules (Windows, Linux, macOS)', () => {
     expect(fs.existsSync(path.join(outDir, 'META-INF'))).toBe(false);
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('requests a live Microsoft Device Code via login.live.com/oauth20_connect.srf', async () => {
+    const code = await AuthService.shared.requestMicrosoftDeviceCode();
+    expect(code.user_code).toBeTruthy();
+    expect(code.device_code).toBeTruthy();
+    expect(code.verification_uri).toContain('microsoft.com');
   });
 });
