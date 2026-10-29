@@ -2,6 +2,12 @@
   "name": "mclegacy-cross",
   "version": "1.6.89",
   "description": "MCLegacy — 1:1 Classic 2013-2016 Minecraft Launcher for Windows, Linux, and macOS",
+  "author": {
+    "name": "WeeXnes",
+    "email": "weexnes@weexnes.dev",
+    "url": "https://code.weexnes.dev/MCLegacyCross"
+  },
+  "homepage": "https://code.weexnes.dev/MCLegacyCross",
   "main": "dist-electron/main/index.js",
   "scripts": {
     "dev": "vite",
