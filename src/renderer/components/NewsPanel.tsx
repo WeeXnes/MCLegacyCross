@@ -37,6 +37,7 @@ export const NewsPanel: React.FC<NewsPanelProps> = ({ onOpenExternal }) => {
               <li>Microsoft Authentication &amp; Offline Profiles</li>
               <li>Bundled isolated Java 8, 17 &amp; 21 runtime manager</li>
               <li>Full Vanilla, Fabric, Forge, NeoForge &amp; Quilt version support</li>
+              <li>Built-in 3D Skin &amp; Cape Editor with Minecraft.net sync</li>
               <li>Authentic 2013–2016 visuals 1:1 recreation</li>
             </ul>
 
@@ -45,13 +46,13 @@ export const NewsPanel: React.FC<NewsPanelProps> = ({ onOpenExternal }) => {
             </p>
 
             <ul className="mc-news-bullets">
-              <li>Skin, cape and Optifine cape management</li>
+              <li>Optifine cape management</li>
               <li>Support demo users</li>
             </ul>
 
             <div className="mc-news-text" style={{ marginTop: 10 }}>
               <div>We&apos;ll keep you posted.</div>
-              <div>- The MCLegacy Team</div>
+              <div>- WeeXnes</div>
               <div>
                 P.S. Check out{' '}
                 <span

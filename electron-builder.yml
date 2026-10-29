@@ -1,6 +1,6 @@
 appId: dev.weexnes.mclegacy
 productName: MCLegacy
-copyright: Copyright © 2026 MCLegacy Team
+copyright: Copyright © 2026 WeeXnes
 directories:
   output: release
 files:
