@@ -6,6 +6,8 @@ import {
   Installation,
   LaunchState,
   LogMessage,
+  MinecraftProfileDetails,
+  SavedLocalSkin,
 } from '../shared/types';
 
 export const mclegacyAPI = {
@@ -43,6 +45,43 @@ export const mclegacyAPI = {
     ipcRenderer.invoke('mclegacy:installJavaRuntime', majorVersion),
   deleteJavaRuntime: (majorVersion: number) =>
     ipcRenderer.invoke('mclegacy:deleteJavaRuntime', majorVersion),
+  fetchMinecraftProfile: (): Promise<MinecraftProfileDetails> =>
+    ipcRenderer.invoke('mclegacy:fetchMinecraftProfile'),
+  uploadSkinFromDataUrl: (
+    dataUrl: string,
+    variant: 'CLASSIC' | 'SLIM'
+  ): Promise<MinecraftProfileDetails> =>
+    ipcRenderer.invoke('mclegacy:uploadSkinFromDataUrl', dataUrl, variant),
+  uploadSkinFromUrl: (
+    skinUrl: string,
+    variant: 'CLASSIC' | 'SLIM'
+  ): Promise<MinecraftProfileDetails> =>
+    ipcRenderer.invoke('mclegacy:uploadSkinFromUrl', skinUrl, variant),
+  resetSkin: (): Promise<MinecraftProfileDetails> =>
+    ipcRenderer.invoke('mclegacy:resetSkin'),
+  setActiveCape: (capeId: string | null): Promise<MinecraftProfileDetails> =>
+    ipcRenderer.invoke('mclegacy:setActiveCape', capeId),
+  fetchRemoteImageAsDataUrl: (imageUrl: string): Promise<string> =>
+    ipcRenderer.invoke('mclegacy:fetchRemoteImageAsDataUrl', imageUrl),
+  fetchSkinByUsername: (
+    username: string
+  ): Promise<{
+    username: string;
+    uuid: string;
+    skinDataUrl: string;
+    variant: 'CLASSIC' | 'SLIM';
+  }> => ipcRenderer.invoke('mclegacy:fetchSkinByUsername', username),
+  saveLocalSkin: (skin: SavedLocalSkin): Promise<SavedLocalSkin[]> =>
+    ipcRenderer.invoke('mclegacy:saveLocalSkin', skin),
+  deleteLocalSkin: (id: string): Promise<SavedLocalSkin[]> =>
+    ipcRenderer.invoke('mclegacy:deleteLocalSkin', id),
+  importSkinFileDialog: (): Promise<{ name: string; dataUrl: string } | null> =>
+    ipcRenderer.invoke('mclegacy:importSkinFileDialog'),
+  exportSkinFileDialog: (
+    dataUrl: string,
+    defaultName: string
+  ): Promise<boolean> =>
+    ipcRenderer.invoke('mclegacy:exportSkinFileDialog', dataUrl, defaultName),
   onLog: (cb: (log: LogMessage) => void) => {
     const handler = (_e: any, log: LogMessage) => cb(log);
     ipcRenderer.on('mclegacy:log', handler);

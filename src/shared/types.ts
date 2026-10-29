@@ -123,6 +123,35 @@ export interface VersionDetails {
   inheritsFrom?: string;
 }
 
+export interface MinecraftSkinInfo {
+  id: string;
+  state: 'ACTIVE' | 'INACTIVE';
+  url: string;
+  variant: 'CLASSIC' | 'SLIM';
+}
+
+export interface MinecraftCapeInfo {
+  id: string;
+  state: 'ACTIVE' | 'INACTIVE';
+  url: string;
+  alias: string;
+}
+
+export interface MinecraftProfileDetails {
+  id: string;
+  name: string;
+  skins: MinecraftSkinInfo[];
+  capes: MinecraftCapeInfo[];
+}
+
+export interface SavedLocalSkin {
+  id: string;
+  name: string;
+  variant: 'CLASSIC' | 'SLIM';
+  dataUrl: string;
+  createdDate: string;
+}
+
 export interface AuthAccount {
   id: string;
   username: string;
@@ -199,4 +228,5 @@ export interface InitialLauncherData {
   launchState: LaunchState;
   managedRuntimes: Record<number, string>;
   systemRuntimes: JavaRuntimeInfo[];
+  savedSkins: SavedLocalSkin[];
 }

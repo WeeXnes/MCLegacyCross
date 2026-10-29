@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { StorageService } from './storage';
@@ -7,7 +7,8 @@ import { JavaManager } from './javaManager';
 import { LauncherLogger } from './logger';
 import { LaunchService } from './launchService';
 import { AuthService } from './authService';
-import { InitialLauncherData, Installation } from '../shared/types';
+import { SkinService } from './skinService';
+import { InitialLauncherData, Installation, SavedLocalSkin } from '../shared/types';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -39,7 +40,19 @@ function createWindow(): void {
 
   if (process.env.MCLEGACY_SCREENSHOT_PATH) {
     const outPath = process.env.MCLEGACY_SCREENSHOT_PATH;
+    const initTab = process.env.MCLEGACY_SCREENSHOT_TAB;
     mainWindow.webContents.on('did-finish-load', () => {
+      if (initTab && mainWindow) {
+        mainWindow.webContents.executeJavaScript(`
+          (function() {
+            const buttons = Array.from(document.querySelectorAll('.mc-tab-btn'));
+            const target = buttons.find(b => b.textContent && b.textContent.trim() === ${JSON.stringify(
+              initTab
+            )});
+            if (target) target.click();
+          })();
+        `);
+      }
       setTimeout(async () => {
         if (mainWindow) {
           const img = await mainWindow.webContents.capturePage();
@@ -47,7 +60,7 @@ function createWindow(): void {
           fs.writeFileSync(outPath, img.toPNG());
           app.quit();
         }
-      }, 1200);
+      }, 1500);
     });
   }
 
@@ -95,6 +108,7 @@ function registerIpcHandlers(): void {
       launchState: LaunchService.shared.getState(),
       managedRuntimes: javaManager.getManagedRuntimes(),
       systemRuntimes: javaManager.getSystemRuntimes(),
+      savedSkins: storage.getSavedSkins(),
     };
   });
 
@@ -224,6 +238,82 @@ function registerIpcHandlers(): void {
       systemRuntimes: JavaManager.shared.scanSystemRuntimes(),
     };
   });
+
+  // Skin & Cape Editor IPC
+  ipcMain.handle('mclegacy:fetchMinecraftProfile', async () => {
+    return await SkinService.shared.fetchMinecraftProfile();
+  });
+
+  ipcMain.handle(
+    'mclegacy:uploadSkinFromDataUrl',
+    async (_e, dataUrl: string, variant: 'CLASSIC' | 'SLIM') => {
+      return await SkinService.shared.uploadSkinFromDataUrl(dataUrl, variant);
+    }
+  );
+
+  ipcMain.handle(
+    'mclegacy:uploadSkinFromUrl',
+    async (_e, skinUrl: string, variant: 'CLASSIC' | 'SLIM') => {
+      return await SkinService.shared.uploadSkinFromUrl(skinUrl, variant);
+    }
+  );
+
+  ipcMain.handle('mclegacy:resetSkin', async () => {
+    return await SkinService.shared.resetSkin();
+  });
+
+  ipcMain.handle('mclegacy:setActiveCape', async (_e, capeId: string | null) => {
+    return await SkinService.shared.setActiveCape(capeId);
+  });
+
+  ipcMain.handle('mclegacy:fetchRemoteImageAsDataUrl', async (_e, imageUrl: string) => {
+    return await SkinService.shared.fetchRemoteImageAsDataUrl(imageUrl);
+  });
+
+  ipcMain.handle('mclegacy:fetchSkinByUsername', async (_e, username: string) => {
+    return await SkinService.shared.fetchSkinByUsername(username);
+  });
+
+  ipcMain.handle('mclegacy:saveLocalSkin', (_e, skin: SavedLocalSkin) => {
+    return SkinService.shared.saveLocalSkin(skin);
+  });
+
+  ipcMain.handle('mclegacy:deleteLocalSkin', (_e, id: string) => {
+    return SkinService.shared.deleteLocalSkin(id);
+  });
+
+  ipcMain.handle('mclegacy:importSkinFileDialog', async () => {
+    if (!mainWindow) return null;
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Import Minecraft Skin (.png)',
+      filters: [{ name: 'PNG Skin Image', extensions: ['png'] }],
+      properties: ['openFile'],
+    });
+    if (res.canceled || res.filePaths.length === 0) return null;
+    const filePath = res.filePaths[0];
+    const buf = fs.readFileSync(filePath);
+    return {
+      name: path.basename(filePath, '.png'),
+      dataUrl: `data:image/png;base64,${buf.toString('base64')}`,
+    };
+  });
+
+  ipcMain.handle(
+    'mclegacy:exportSkinFileDialog',
+    async (_e, dataUrl: string, defaultName: string) => {
+      if (!mainWindow) return false;
+      const res = await dialog.showSaveDialog(mainWindow, {
+        title: 'Export Minecraft Skin (.png)',
+        defaultPath: `${defaultName || 'skin'}.png`,
+        filters: [{ name: 'PNG Skin Image', extensions: ['png'] }],
+      });
+      if (res.canceled || !res.filePath) return false;
+      const base64Match = dataUrl.match(/^data:image\/png;base64,(.+)$/);
+      const rawBase64 = base64Match ? base64Match[1] : dataUrl;
+      fs.writeFileSync(res.filePath, Buffer.from(rawBase64, 'base64'));
+      return true;
+    }
+  );
 }
 
 app.whenReady().then(() => {

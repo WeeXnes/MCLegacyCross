@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { AuthAccount, Installation } from '../shared/types';
+import { AuthAccount, Installation, SavedLocalSkin } from '../shared/types';
 import { getDefaultMinecraftDirectory, getLauncherDataDirectory } from './platform';
 
 export class StorageService {
@@ -12,11 +12,13 @@ export class StorageService {
   private installationsPath: string;
   private accountsPath: string;
   private statePath: string;
+  private skinsPath: string;
 
   private installations: Installation[] = [];
   private selectedInstallationId: string = '';
   private accounts: AuthAccount[] = [];
   private activeAccountId: string = '';
+  private savedSkins: SavedLocalSkin[] = [];
 
   public constructor(customDataDir?: string) {
     this.launcherDataDir = customDataDir || getLauncherDataDirectory();
@@ -27,6 +29,7 @@ export class StorageService {
     this.installationsPath = path.join(this.launcherDataDir, 'installations.json');
     this.accountsPath = path.join(this.launcherDataDir, 'accounts.json');
     this.statePath = path.join(this.launcherDataDir, 'launcher_state.json');
+    this.skinsPath = path.join(this.launcherDataDir, 'saved_skins.json');
 
     this.loadAll();
   }
@@ -94,6 +97,18 @@ export class StorageService {
       this.accounts.some((a) => a.id === savedState.activeAccountId)
         ? savedState.activeAccountId
         : this.accounts[0].id;
+
+    // Load saved skins
+    if (fs.existsSync(this.skinsPath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(this.skinsPath, 'utf-8'));
+        if (Array.isArray(parsed)) {
+          this.savedSkins = parsed;
+        }
+      } catch {
+        this.savedSkins = [];
+      }
+    }
   }
 
   private createDefaultInstallations(): Installation[] {
@@ -278,6 +293,31 @@ export class StorageService {
 
   private saveAccounts(): void {
     fs.writeFileSync(this.accountsPath, JSON.stringify(this.accounts, null, 2), 'utf-8');
+  }
+
+  public getSavedSkins(): SavedLocalSkin[] {
+    return [...this.savedSkins];
+  }
+
+  public addSavedSkin(skin: SavedLocalSkin): SavedLocalSkin[] {
+    const idx = this.savedSkins.findIndex((s) => s.id === skin.id);
+    if (idx >= 0) {
+      this.savedSkins[idx] = skin;
+    } else {
+      this.savedSkins.unshift(skin);
+    }
+    this.saveSkins();
+    return this.getSavedSkins();
+  }
+
+  public removeSavedSkin(id: string): SavedLocalSkin[] {
+    this.savedSkins = this.savedSkins.filter((s) => s.id !== id);
+    this.saveSkins();
+    return this.getSavedSkins();
+  }
+
+  private saveSkins(): void {
+    fs.writeFileSync(this.skinsPath, JSON.stringify(this.savedSkins, null, 2), 'utf-8');
   }
 
   private saveState(): void {

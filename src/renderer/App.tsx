@@ -8,11 +8,13 @@ import {
   LaunchState,
   LogMessage,
   ModLoaderVersionsMap,
+  SavedLocalSkin,
   VersionManifest,
 } from '../shared/types';
 import { NewsPanel } from './components/NewsPanel';
 import { LogsView } from './components/LogsView';
 import { ProfileEditorView } from './components/ProfileEditorView';
+import { SkinEditorView } from './components/SkinEditorView';
 import { PlayControls } from './components/PlayControls';
 import { EditProfileModal } from './components/EditProfileModal';
 import { AccountModal } from './components/AccountModal';
@@ -24,7 +26,11 @@ declare global {
   }
 }
 
-type LauncherTab = 'updateNotes' | 'launcherLog' | 'profileEditor';
+type LauncherTab =
+  | 'updateNotes'
+  | 'launcherLog'
+  | 'profileEditor'
+  | 'skinEditor';
 
 export const App: React.FC = () => {
   const [selectedTab, setSelectedTab] = useState<LauncherTab>('updateNotes');
@@ -55,6 +61,7 @@ export const App: React.FC = () => {
     Record<number, string>
   >({});
   const [systemRuntimes, setSystemRuntimes] = useState<JavaRuntimeInfo[]>([]);
+  const [savedSkins, setSavedSkins] = useState<SavedLocalSkin[]>([]);
 
   // Modals
   const [showEditModal, setShowEditModal] = useState(false);
@@ -80,6 +87,7 @@ export const App: React.FC = () => {
       setLaunchState(data.launchState);
       setManagedRuntimes(data.managedRuntimes);
       setSystemRuntimes(data.systemRuntimes);
+      setSavedSkins(data.savedSkins || []);
     });
 
     window.mclegacy.refreshManifests().then((res) => {
@@ -165,6 +173,14 @@ export const App: React.FC = () => {
           >
             Profile Editor
           </button>
+          <button
+            className={`mc-tab-btn ${
+              selectedTab === 'skinEditor' ? 'active' : ''
+            }`}
+            onClick={() => setSelectedTab('skinEditor')}
+          >
+            Skin Editor
+          </button>
         </div>
         <div className="mc-header-divider" />
       </div>
@@ -212,6 +228,15 @@ export const App: React.FC = () => {
               }
             }}
             onOpenJavaManager={() => setShowJavaModal(true)}
+          />
+        )}
+
+        {selectedTab === 'skinEditor' && (
+          <SkinEditorView
+            activeAccount={activeAccount}
+            savedSkins={savedSkins}
+            onUpdateSavedSkins={(skins) => setSavedSkins(skins)}
+            onOpenAccountModal={() => setShowAccountModal(true)}
           />
         )}
       </div>

@@ -20,6 +20,8 @@ import {
 import { LaunchService } from '../src/main/launchService';
 import { ManifestService } from '../src/main/manifestService';
 import { AuthService } from '../src/main/authService';
+import { DownloadService } from '../src/main/downloadService';
+import { SkinService } from '../src/main/skinService';
 import { extractZipArchive } from '../src/main/zipExtractor';
 import { AuthAccount, Installation, VersionDetails } from '../src/shared/types';
 
@@ -382,4 +384,47 @@ describe('Cross-Platform OS, Paths & Rules (Windows, Linux, macOS)', () => {
     const lwjglNatives = details.libraries.filter((l) => l.name.includes('natives-macos'));
     expect(lwjglNatives.length).toBeGreaterThanOrEqual(7);
   });
+
+  it('downloads missing asset objects referenced in an asset index JSON into assets/objects/<prefix>/<hash>', async () => {
+    const tmpGameDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mclegacy-assets-'));
+    const indexesDir = path.join(tmpGameDir, 'assets', 'indexes');
+    fs.mkdirSync(indexesDir, { recursive: true });
+    const indexPath = path.join(indexesDir, '5.json');
+
+    // Use a real Mojang asset object (panorama_0.png from 1.20.1 index 5.json)
+    const testHash = 'f228a4964175f885b334033c5e5cf12bf62421d0';
+    const testSize = 498983;
+    fs.writeFileSync(
+      indexPath,
+      JSON.stringify({
+        objects: {
+          'minecraft/textures/gui/title/background/panorama_0.png': {
+            hash: testHash,
+            size: testSize,
+          },
+        },
+      })
+    );
+
+    await DownloadService.shared.downloadAssetObjectsFromIndex(indexPath, tmpGameDir);
+
+    const expectedObjectPath = path.join(
+      tmpGameDir,
+      'assets',
+      'objects',
+      testHash.slice(0, 2),
+      testHash
+    );
+    expect(fs.existsSync(expectedObjectPath)).toBe(true);
+    expect(fs.statSync(expectedObjectPath).size).toBe(testSize);
+
+    fs.rmSync(tmpGameDir, { recursive: true, force: true });
+  }, 15000);
+
+  it('fetches a player skin texture by username via Mojang sessionserver API', async () => {
+    const res = await SkinService.shared.fetchSkinByUsername('WeeXnes');
+    expect(res.username.toLowerCase()).toBe('weexnes');
+    expect(res.skinDataUrl.startsWith('data:image/png;base64,')).toBe(true);
+    expect(['CLASSIC', 'SLIM']).toContain(res.variant);
+  }, 15000);
 });
