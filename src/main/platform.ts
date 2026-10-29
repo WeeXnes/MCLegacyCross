@@ -151,7 +151,7 @@ export function isModernNativeLibraryForOS(
 
   if (mojangOS === 'osx') {
     if (mojangArch === 'arm64') {
-      return lower.includes('natives-macos-arm64') || lower.includes('natives-osx-arm64') || lower.includes('natives-macos');
+      return lower.includes('natives-macos-arm64') || lower.includes('natives-osx-arm64');
     }
     return (lower.includes('natives-macos') || lower.includes('natives-osx')) && !lower.includes('arm64');
   }

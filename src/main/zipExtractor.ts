@@ -132,6 +132,23 @@ export function extractZipArchive(
     fs.mkdirSync(path.dirname(safeTarget), { recursive: true });
     fs.writeFileSync(safeTarget, fileData);
 
+    // When extracting native JARs (skipMetaInf: true), also place nested .dylib/.jnilib/.dll/.so at root of destinationDir
+    if (
+      options.skipMetaInf &&
+      relName.includes('/') &&
+      /\.(dylib|jnilib|dll|so)$/i.test(relName)
+    ) {
+      const flatTarget = path.join(destinationDir, path.basename(relName));
+      fs.writeFileSync(flatTarget, fileData);
+      if (process.platform !== 'win32') {
+        try {
+          fs.chmodSync(flatTarget, 0o755);
+        } catch {
+          // Ignore
+        }
+      }
+    }
+
     // Preserve executable bit on Unix
     if (process.platform !== 'win32') {
       const unixMode = (entry.externalAttrs >>> 16) & 0o777;

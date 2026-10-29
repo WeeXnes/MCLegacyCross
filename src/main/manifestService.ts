@@ -199,7 +199,10 @@ export class ManifestService {
     if (fs.existsSync(cachedPath)) {
       try {
         const details = JSON.parse(fs.readFileSync(cachedPath, 'utf-8')) as VersionDetails;
-        if (!details.inheritsFrom || details.downloads?.client) {
+        const hasNatives = (details.libraries || []).some(
+          (l) => l.name.includes('natives-') || Boolean(l.natives)
+        );
+        if ((!details.inheritsFrom || details.downloads?.client) && hasNatives) {
           return details;
         }
       } catch {
@@ -273,14 +276,24 @@ export class ManifestService {
       ...(loader.arguments?.game || []),
     ];
 
-    const mergedLibraries: LibraryInfo[] = [];
-    const seenGroupArtifact = new Set<string>();
-    for (const lib of [...(loader.libraries || []), ...(parent.libraries || [])]) {
-      const key = lib.name.split(':').slice(0, 2).join(':');
-      if (!seenGroupArtifact.has(key)) {
-        seenGroupArtifact.add(key);
-        mergedLibraries.push(lib);
+    const loaderGroupArtifacts = new Set<string>();
+    for (const lib of loader.libraries || []) {
+      const parts = lib.name.split(':');
+      if (parts.length === 3 && !lib.natives) {
+        loaderGroupArtifacts.add(`${parts[0]}:${parts[1]}`);
       }
+    }
+
+    const mergedLibraries: LibraryInfo[] = [...(loader.libraries || [])];
+    for (const lib of parent.libraries || []) {
+      const parts = lib.name.split(':');
+      const isClassifierOrNative = parts.length >= 4 || Boolean(lib.natives) || lib.name.includes('natives-');
+      const ga = `${parts[0]}:${parts[1]}`;
+      if (!isClassifierOrNative && loaderGroupArtifacts.has(ga)) {
+        // Overridden by mod loader's newer version of the same library
+        continue;
+      }
+      mergedLibraries.push(lib);
     }
 
     return {

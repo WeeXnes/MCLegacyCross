@@ -288,7 +288,22 @@ describe('Cross-Platform OS, Paths & Rules (Windows, Linux, macOS)', () => {
         id: '5',
         url: 'https://piston-meta.mojang.com/v1/packages/5.json',
       },
-      libraries: [{ name: 'org.lwjgl:lwjgl:3.3.1' }],
+      libraries: [
+        { name: 'org.lwjgl:lwjgl:3.3.1' },
+        {
+          name: 'org.lwjgl:lwjgl:3.3.1:natives-macos',
+          rules: [{ action: 'allow', os: { name: 'osx' } }],
+        },
+        {
+          name: 'org.lwjgl:lwjgl:3.3.1:natives-windows',
+          rules: [{ action: 'allow', os: { name: 'windows' } }],
+        },
+        {
+          name: 'org.lwjgl:lwjgl:3.3.1:natives-linux',
+          rules: [{ action: 'allow', os: { name: 'linux' } }],
+        },
+        { name: 'org.ow2.asm:asm:9.3' },
+      ],
     };
 
     const fabricLoader: VersionDetails = {
@@ -296,7 +311,10 @@ describe('Cross-Platform OS, Paths & Rules (Windows, Linux, macOS)', () => {
       type: 'release',
       mainClass: 'net.fabricmc.loader.impl.launch.knot.KnotClient',
       inheritsFrom: '1.20.1',
-      libraries: [{ name: 'net.fabricmc:fabric-loader:0.15.7' }],
+      libraries: [
+        { name: 'net.fabricmc:fabric-loader:0.15.7' },
+        { name: 'org.ow2.asm:asm:9.6' },
+      ],
     };
 
     const merged = ManifestService.shared.mergeDetails(parent, fabricLoader);
@@ -306,7 +324,22 @@ describe('Cross-Platform OS, Paths & Rules (Windows, Linux, macOS)', () => {
       'https://piston-data.mojang.com/v1/objects/client.jar'
     );
     expect(merged.assetIndex?.id).toBe('5');
-    expect(merged.libraries.length).toBe(2);
+    // Preserves all LWJGL native classifier entries while overriding asm 9.3 with 9.6
+    expect(
+      merged.libraries.some((l) => l.name === 'org.lwjgl:lwjgl:3.3.1:natives-macos')
+    ).toBe(true);
+    expect(
+      merged.libraries.some((l) => l.name === 'org.lwjgl:lwjgl:3.3.1:natives-windows')
+    ).toBe(true);
+    expect(
+      merged.libraries.some((l) => l.name === 'org.lwjgl:lwjgl:3.3.1:natives-linux')
+    ).toBe(true);
+    expect(merged.libraries.some((l) => l.name === 'org.ow2.asm:asm:9.6')).toBe(
+      true
+    );
+    expect(merged.libraries.some((l) => l.name === 'org.ow2.asm:asm:9.3')).toBe(
+      false
+    );
     expect(mavenCoordinateToRelativePath('net.fabricmc:fabric-loader:0.15.7')).toBe(
       'net/fabricmc/fabric-loader/0.15.7/fabric-loader-0.15.7.jar'
     );
@@ -340,5 +373,13 @@ describe('Cross-Platform OS, Paths & Rules (Windows, Linux, macOS)', () => {
     expect(code.user_code).toBeTruthy();
     expect(code.device_code).toBeTruthy();
     expect(code.verification_uri).toContain('microsoft.com');
+  });
+
+  it('fetches and merges live fabric-1.20.1 metadata with all LWJGL 3.3.1 native libraries', async () => {
+    const details = await ManifestService.shared.fetchVersionDetails('fabric-1.20.1');
+    expect(details.inheritsFrom).toBe('1.20.1');
+    expect(details.mainClass).toContain('KnotClient');
+    const lwjglNatives = details.libraries.filter((l) => l.name.includes('natives-macos'));
+    expect(lwjglNatives.length).toBeGreaterThanOrEqual(7);
   });
 });

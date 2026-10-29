@@ -214,6 +214,9 @@ export class LaunchService {
     if (!args.some((a) => a.startsWith('-Djava.library.path='))) {
       args.push(`-Djava.library.path=${nativesDir}`);
     }
+    if (!args.some((a) => a.startsWith('-Dorg.lwjgl.librarypath='))) {
+      args.push(`-Dorg.lwjgl.librarypath=${nativesDir}`);
+    }
 
     if (!args.includes('-cp')) {
       args.push('-cp', classpath);
