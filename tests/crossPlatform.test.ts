@@ -22,7 +22,7 @@ import { ManifestService } from '../src/main/manifestService';
 import { AuthService } from '../src/main/authService';
 import { DownloadService } from '../src/main/downloadService';
 import { SkinService } from '../src/main/skinService';
-import { extractZipArchive } from '../src/main/zipExtractor';
+import { extractZipArchive, readZipEntry } from '../src/main/zipExtractor';
 import { AuthAccount, Installation, VersionDetails } from '../src/shared/types';
 
 function createMinimalZipBuffer(files: Record<string, Buffer>): Buffer {
@@ -345,6 +345,55 @@ describe('Cross-Platform OS, Paths & Rules (Windows, Linux, macOS)', () => {
     expect(mavenCoordinateToRelativePath('net.fabricmc:fabric-loader:0.15.7')).toBe(
       'net/fabricmc/fabric-loader/0.15.7/fabric-loader-0.15.7.jar'
     );
+  });
+
+  it('layers a legacy Forge profile on vanilla 1.8.9 with LaunchWrapper first and the vanilla jar last', () => {
+    const vanilla: VersionDetails = {
+      id: '1.8.9',
+      type: 'release',
+      mainClass: 'net.minecraft.client.main.Main',
+      downloads: { client: { url: 'https://example.invalid/client.jar' } },
+      libraries: [{ name: 'com.google.guava:guava:17.0' }, { name: 'org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209' }],
+      minecraftArguments: '--username ${auth_player_name}',
+    };
+    const forge: VersionDetails = {
+      id: '1.8.9-forge1.8.9-11.15.1.2318-1.8.9',
+      type: 'release',
+      mainClass: 'net.minecraft.launchwrapper.Launch',
+      inheritsFrom: '1.8.9',
+      jar: '1.8.9',
+      libraries: [
+        { name: 'net.minecraftforge:forge:1.8.9-11.15.1.2318-1.8.9' },
+        { name: 'net.minecraft:launchwrapper:1.12' },
+        { name: 'com.google.guava:guava:17.0' },
+      ],
+      minecraftArguments:
+        '--username ${auth_player_name} --tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker',
+    };
+
+    const merged = ManifestService.shared.mergeDetails(vanilla, forge);
+    expect(merged.mainClass).toBe('net.minecraft.launchwrapper.Launch');
+    expect(merged.minecraftArguments).toContain('--tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker');
+    expect(merged.jar).toBe('1.8.9');
+
+    const gameDir = path.join(os.tmpdir(), 'mclegacy-forge-cp');
+    const cp = LaunchService.shared.buildClasspath(merged, gameDir, 'linux', 'x64').split(':');
+    expect(cp[0]).toContain('forge-1.8.9-11.15.1.2318-1.8.9.jar');
+    expect(cp[1]).toContain('launchwrapper-1.12.jar');
+    expect(cp[cp.length - 1]).toBe(path.join(gameDir, 'versions', '1.8.9', '1.8.9.jar'));
+    expect(cp.filter((e) => e.includes(`${path.sep}versions${path.sep}`))).toHaveLength(1);
+  });
+
+  it('reads a single entry from a ZIP archive', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mclegacy-zip-'));
+    const zipPath = path.join(tmpDir, 'installer.jar');
+    fs.writeFileSync(
+      zipPath,
+      createMinimalZipBuffer({ 'install_profile.json': Buffer.from('{"versionInfo":{}}') })
+    );
+    expect(readZipEntry(zipPath, 'install_profile.json')?.toString()).toBe('{"versionInfo":{}}');
+    expect(readZipEntry(zipPath, 'missing.json')).toBeNull();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
   it('extracts native libraries from JAR/ZIP archives and skips META-INF', () => {

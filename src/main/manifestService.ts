@@ -11,6 +11,7 @@ import {
 import { LauncherLogger } from './logger';
 import { StorageService } from './storage';
 import { requiredJavaMajorForVersion } from './platform';
+import { fetchForgeVersionProfile } from './forgeInstaller';
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 
@@ -202,7 +203,9 @@ export class ManifestService {
         const hasNatives = (details.libraries || []).some(
           (l) => l.name.includes('natives-') || Boolean(l.natives)
         );
-        if ((!details.inheritsFrom || details.downloads?.client) && hasNatives) {
+        // Older launcher builds cached plain vanilla metadata under forge-<ver>.json; never reuse that.
+        const staleForge = concreteId.startsWith('forge-') && !details.inheritsFrom;
+        if ((!details.inheritsFrom || details.downloads?.client) && hasNatives && !staleForge) {
           return details;
         }
       } catch {
@@ -244,8 +247,18 @@ export class ManifestService {
       }
     }
 
-    // Standard Vanilla or Forge/NeoForge fallback
-    const cleanVanillaId = concreteId.replace(/^(forge-|neoforge-)/, '');
+    // Forge: install the loader profile from the official Forge installer and layer it on vanilla
+    if (concreteId.startsWith('forge-')) {
+      const gameVer = concreteId.replace('forge-', '');
+      const loaderDetails = await fetchForgeVersionProfile(gameVer, path.join(this.cacheDir, 'forge'));
+      const parentDetails = await this.fetchVersionDetails(loaderDetails.inheritsFrom || gameVer);
+      const merged = this.mergeDetails(parentDetails, loaderDetails);
+      fs.writeFileSync(cachedPath, JSON.stringify(merged, null, 2), 'utf-8');
+      return merged;
+    }
+
+    // Standard Vanilla (and NeoForge fallback)
+    const cleanVanillaId = concreteId.replace(/^neoforge-/, '');
     let summary = this.manifest.versions.find((v) => v.id === cleanVanillaId);
     if (!summary || !summary.url) {
       await this.fetchManifest();
@@ -311,6 +324,7 @@ export class ManifestService {
       minecraftArguments: loader.minecraftArguments || parent.minecraftArguments,
       releaseTime: parent.releaseTime,
       inheritsFrom: parent.id,
+      jar: loader.jar,
     };
   }
 

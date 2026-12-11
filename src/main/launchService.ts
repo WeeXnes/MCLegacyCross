@@ -99,7 +99,8 @@ export class LaunchService {
       }
     }
 
-    const clientJar = path.join(gameDir, 'versions', details.id, `${details.id}.jar`);
+    const jarId = details.jar || details.id;
+    const clientJar = path.join(gameDir, 'versions', jarId, `${jarId}.jar`);
     cpEntries.push(clientJar);
 
     if (details.inheritsFrom) {

@@ -149,12 +149,9 @@ export class DownloadService {
     // 1. Client JAR (and parent inheritsFrom JAR if using Fabric/Quilt)
     if (details.downloads?.client?.url) {
       const clientInfo = details.downloads.client;
-      const versionJar = path.join(
-        gameDir,
-        'versions',
-        details.id,
-        `${details.id}.jar`
-      );
+      // Forge profiles point at the vanilla jar ("jar": "1.8.9") instead of their own copy
+      const jarId = details.jar || details.id;
+      const versionJar = path.join(gameDir, 'versions', jarId, `${jarId}.jar`);
       coreTasks.push({
         url: clientInfo.url,
         dest: versionJar,
@@ -162,7 +159,7 @@ export class DownloadService {
         size: clientInfo.size,
       });
 
-      if (details.inheritsFrom) {
+      if (details.inheritsFrom && details.inheritsFrom !== jarId) {
         const parentJar = path.join(
           gameDir,
           'versions',

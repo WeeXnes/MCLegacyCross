@@ -174,3 +174,52 @@ export function extractRuntimeArchive(archivePath: string, targetDir: string): v
     execFileSync('tar', ['-xzf', archivePath, '--strip-components=1', '-C', targetDir]);
   }
 }
+
+/**
+ * Reads a single file entry from a ZIP/JAR archive into memory.
+ * Returns null if the entry does not exist or uses an unsupported compression method.
+ */
+export function readZipEntry(zipFilePath: string, entryName: string): Buffer | null {
+  const buf = fs.readFileSync(zipFilePath);
+  const wanted = entryName.replace(/^\/+/, '');
+
+  let eocdOffset = -1;
+  const minOffset = Math.max(0, buf.length - 22 - 65535);
+  for (let i = buf.length - 22; i >= minOffset; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) {
+    throw new Error(`Invalid ZIP archive (EOCD not found): ${zipFilePath}`);
+  }
+
+  const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+  let offset = buf.readUInt32LE(eocdOffset + 16);
+  for (let i = 0; i < totalEntries; i++) {
+    if (offset + 46 > buf.length || buf.readUInt32LE(offset) !== 0x02014b50) {
+      break;
+    }
+    const compressionMethod = buf.readUInt16LE(offset + 10);
+    const compressedSize = buf.readUInt32LE(offset + 20);
+    const fileNameLen = buf.readUInt16LE(offset + 28);
+    const extraLen = buf.readUInt16LE(offset + 30);
+    const commentLen = buf.readUInt16LE(offset + 32);
+    const localHeaderOffset = buf.readUInt32LE(offset + 42);
+    const name = buf.subarray(offset + 46, offset + 46 + fileNameLen).toString('utf8');
+    offset += 46 + fileNameLen + extraLen + commentLen;
+
+    if (name !== wanted) continue;
+
+    if (buf.readUInt32LE(localHeaderOffset) !== 0x04034b50) return null;
+    const lhFileNameLen = buf.readUInt16LE(localHeaderOffset + 26);
+    const lhExtraLen = buf.readUInt16LE(localHeaderOffset + 28);
+    const dataStart = localHeaderOffset + 30 + lhFileNameLen + lhExtraLen;
+    const data = buf.subarray(dataStart, dataStart + compressedSize);
+    if (compressionMethod === 0) return Buffer.from(data);
+    if (compressionMethod === 8) return zlib.inflateRawSync(data);
+    return null;
+  }
+  return null;
+}

@@ -121,6 +121,8 @@ export interface VersionDetails {
   minecraftArguments?: string;
   releaseTime?: string;
   inheritsFrom?: string;
+  /** Version whose client jar is used (Forge profiles reuse the vanilla jar, e.g. "1.8.9"). */
+  jar?: string;
 }
 
 export interface MinecraftSkinInfo {
